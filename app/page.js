@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import ResultCard from "@/components/ResultCard";
+import { describeError } from "@/lib/clientErrors";
 
 const EXAMPLE_REPOS = [
   { url: "https://github.com/vercel/next.js", label: "next.js", type: "Exceptional" },
@@ -42,15 +43,16 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ repoUrl: target }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setError(data.error || "Analysis failed. Please try again.");
+      // A platform timeout or crash page is not JSON.
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        setError(describeError(data));
       } else {
         setResult(data);
         if (repoUrl) setUrl(repoUrl);
       }
     } catch (e) {
-      setError("Network error. Please check your connection and try again.");
+      setError(describeError({ code: "NETWORK", error: "Please check your connection and try again." }));
     } finally {
       clearInterval(stepInterval);
       setLoading(false);
@@ -92,6 +94,32 @@ export default function Home() {
           Brutally honest repo analysis
         </span>
       </header>
+
+      {/* Error */}
+      {error && !loading && (
+        <div role="alert" style={{ padding: "32px 24px 0", maxWidth: 600, margin: "0 auto" }}>
+          <div style={{
+            background: "rgba(244,63,94,0.1)", border: "1px solid rgba(244,63,94,0.3)",
+            borderRadius: 12, padding: "16px 20px", display: "flex", gap: 12, alignItems: "flex-start",
+          }}>
+            <span style={{ fontSize: 18, flexShrink: 0 }}>⚠️</span>
+            <div>
+              <div style={{ fontWeight: 500, marginBottom: 4, color: "var(--red)" }}>{error.title}</div>
+              <div style={{ fontSize: 13, color: "var(--text-muted)" }}>{error.message}</div>
+            </div>
+          </div>
+          <button
+            onClick={() => setError(null)}
+            style={{
+              marginTop: 16, padding: "10px 20px", borderRadius: 8,
+              background: "var(--bg3)", border: "1px solid var(--border)",
+              color: "var(--text)", cursor: "pointer", fontSize: 13,
+            }}
+          >
+            ← Try another repo
+          </button>
+        </div>
+      )}
 
       {/* Hero */}
       {!result && !loading && (
@@ -240,32 +268,6 @@ export default function Home() {
               </div>
             ))}
           </div>
-        </div>
-      )}
-
-      {/* Error */}
-      {error && !loading && (
-        <div style={{ padding: "40px 24px", maxWidth: 600, margin: "0 auto" }}>
-          <div style={{
-            background: "rgba(244,63,94,0.1)", border: "1px solid rgba(244,63,94,0.3)",
-            borderRadius: 12, padding: "16px 20px", display: "flex", gap: 12, alignItems: "flex-start",
-          }}>
-            <span style={{ fontSize: 18, flexShrink: 0 }}>⚠️</span>
-            <div>
-              <div style={{ fontWeight: 500, marginBottom: 4, color: "var(--red)" }}>Analysis failed</div>
-              <div style={{ fontSize: 13, color: "var(--text-muted)" }}>{error}</div>
-            </div>
-          </div>
-          <button
-            onClick={() => setError(null)}
-            style={{
-              marginTop: 16, padding: "10px 20px", borderRadius: 8,
-              background: "var(--bg3)", border: "1px solid var(--border)",
-              color: "var(--text)", cursor: "pointer", fontSize: 13,
-            }}
-          >
-            ← Try another repo
-          </button>
         </div>
       )}
 
