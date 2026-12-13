@@ -2,6 +2,7 @@ import { analyzeWithAI, hasAIProvider } from "@/lib/ai";
 import { REQUEST_BUDGET_MS, getGeminiModel, getGroqModel } from "@/lib/config";
 import { AppError } from "@/lib/errors";
 import { fetchRepoData, parseRepoUrl } from "@/lib/github";
+import { enforceRateLimit, isRedisConfigured } from "@/lib/rateLimit";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ export async function POST(req) {
   try {
     const { owner, repo } = await readRepoUrl(req);
     if (!hasAIProvider()) throw new AppError("AI_NOT_CONFIGURED");
+    await enforceRateLimit(req.headers);
 
     const githubData = await fetchRepoData(owner, repo);
     const { analysis, modelUsed } = await analyzeWithAI(githubData, { deadline });
@@ -57,6 +59,7 @@ export async function GET() {
       GROQ_API_KEY: isSet("GROQ_API_KEY"),
       GEMINI_API_KEY: isSet("GEMINI_API_KEY"),
       GITHUB_TOKEN: isSet("GITHUB_TOKEN"),
+      VISITOR_LIMIT_REDIS: isRedisConfigured(),
     },
     models: { groq: getGroqModel(), gemini: getGeminiModel() },
   });

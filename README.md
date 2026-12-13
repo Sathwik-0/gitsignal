@@ -46,6 +46,8 @@ Open [http://localhost:3000](http://localhost:3000). Restart the server after ch
 | `GEMINI_API_KEY` | At least one AI key | [aistudio.google.com](https://aistudio.google.com) |
 | `GROQ_MODEL` | Optional | Defaults to `openai/gpt-oss-120b` |
 | `GEMINI_MODEL` | Optional | Defaults to `gemini-3.5-flash-lite` |
+| `RATE_LIMIT_PER_HOUR` | Optional | Reports per visitor per hour. Defaults to 5; `0` turns the limit off |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Recommended on Vercel | Upstash Redis, which makes the visitor limit exact |
 
 Set both AI keys if you can, so one provider can cover for the other. Never commit `.env.local`.
 
@@ -63,6 +65,20 @@ npm run build
 2. Add the environment variables under **Settings → Environment Variables**.
 3. Deploy. Every push to `main` deploys again.
 
+### Visitor limit
+
+Each visitor gets 5 reports per hour, starting from their first one. Failed reports count too, but an invalid URL doesn't. People on the same network share one allowance.
+
+Vercel can run several copies of the app at once, so the count needs a shared place to live:
+
+1. In the Vercel project, open **Storage** and add **Upstash for Redis** (it has a free plan).
+2. Connect it to this project. Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` for you.
+3. Redeploy, then check that `/api/analyze` shows `"VISITOR_LIMIT_REDIS": true`.
+
+Without Redis, each copy counts separately in memory, so the limit is only approximate. Redis stores a scrambled ID and a count for up to an hour, never an IP address.
+
+### Checking the setup
+
 After changing a variable, click **Redeploy**; running deployments keep the old value. To see which variables are set and which models are in use, open `/api/analyze` in a browser. It never shows any part of a key.
 
 ## How it works
@@ -77,6 +93,7 @@ Groq's free tier allows 8,000 tokens per minute and 200,000 per day for `gpt-oss
 
 | Message | What to do |
 |---|---|
+| Hourly limit reached | That visitor has used their reports. To allow more, raise `RATE_LIMIT_PER_HOUR` |
 | GitHub access needs renewing | Create a new `GITHUB_TOKEN`, update it in Vercel and redeploy |
 | GitHub limit reached | Wait until the time shown. If it happens often, check that `GITHUB_TOKEN` is set |
 | AI limit reached | Wait, or add the second AI key |

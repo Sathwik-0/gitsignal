@@ -8,6 +8,8 @@ beforeEach(() => {
   vi.stubEnv("GITHUB_TOKEN", "");
   vi.stubEnv("GROQ_API_KEY", "");
   vi.stubEnv("GEMINI_API_KEY", "");
+  vi.stubEnv("KV_REST_API_URL", "");
+  vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
   vi.stubEnv("GROQ_MODEL", "");
   vi.stubEnv("GEMINI_MODEL", "");
   vi.spyOn(console, "error").mockImplementation(() => {});

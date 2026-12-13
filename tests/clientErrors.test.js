@@ -2,9 +2,9 @@ import { expect, test } from "vitest";
 import { describeError } from "@/lib/clientErrors";
 
 test("gives each failure its own title", () => {
-  const titles = ["GITHUB_TOKEN_INVALID", "GITHUB_RATE_LIMITED", "REPO_NOT_FOUND", "AI_RATE_LIMITED", "AI_UNAVAILABLE"]
+  const titles = ["GITHUB_TOKEN_INVALID", "GITHUB_RATE_LIMITED", "REPO_NOT_FOUND", "AI_RATE_LIMITED", "AI_UNAVAILABLE", "VISITOR_LIMITED"]
     .map((code) => describeError({ code, error: "x" }).title);
-  expect(new Set(titles).size).toBe(5);
+  expect(new Set(titles).size).toBe(6);
 });
 
 test("adds the reset time in the visitor's clock", () => {

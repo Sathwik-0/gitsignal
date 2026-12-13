@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { GET, POST } from "@/app/api/analyze/route";
+import { resetMemoryCounters } from "@/lib/rateLimit";
 import { fakeGitHub, jsonResponse, validAnalysis } from "./helpers/fixtures";
 
 const post = (body) => POST(new Request("http://localhost/api/analyze", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) }));
@@ -15,6 +16,7 @@ function mockNetwork(overrides) {
 }
 
 beforeEach(() => {
+  resetMemoryCounters();
   aiText = JSON.stringify(validAnalysis());
   vi.stubEnv("GEMINI_API_KEY", "super-secret-value");
   mockNetwork();
@@ -51,6 +53,21 @@ describe("POST /api/analyze", () => {
     expect(await res.json()).toMatchObject({ code: "GITHUB_RATE_LIMITED", resetAt: new Date(reset * 1000).toISOString() });
   });
 
+  test("stops a visitor's sixth report before using any GitHub or AI quota", async () => {
+    for (let i = 0; i < 5; i++) expect((await post({ repoUrl })).status).toBe(200);
+    vi.mocked(fetch).mockClear();
+    const res = await post({ repoUrl });
+    expect(res.status).toBe(429);
+    expect((await res.json()).code).toBe("VISITOR_LIMITED");
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(3500);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test("a mistyped URL doesn't use up the allowance", async () => {
+    for (let i = 0; i < 8; i++) await post({ repoUrl: "nope" });
+    expect((await post({ repoUrl })).status).toBe(200);
+  });
+
   test("makes no GitHub calls when no AI key is set", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     const res = await post({ repoUrl });
@@ -61,6 +78,6 @@ describe("POST /api/analyze", () => {
 
 test("GET shows which settings exist but no part of any key", async () => {
   const text = await (await GET()).text();
-  expect(JSON.parse(text).configured).toEqual({ GROQ_API_KEY: false, GEMINI_API_KEY: true, GITHUB_TOKEN: false });
+  expect(JSON.parse(text).configured).toEqual({ GROQ_API_KEY: false, GEMINI_API_KEY: true, GITHUB_TOKEN: false, VISITOR_LIMIT_REDIS: false });
   expect(text).not.toContain("super-se");
 });
